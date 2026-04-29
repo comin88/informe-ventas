@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Informes de Ventas IA — Para PYMEs</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #ffffff;
+      --bg2: #f5f4f0;
+      --bg3: #eeecea;
+      --text: #1a1a18;
+      --text2: #5a5a57;
+      --text3: #9a9a96;
+      --border: rgba(0,0,0,0.1);
+      --border2: rgba(0,0,0,0.18);
+      --blue: #2a5fc4;
+      --blue-bg: #eaf0fc;
+      --blue-text: #1a3d8a;
+      --green-bg: #e6f4e6;
+      --green-text: #1a5c1a;
+      --red-bg: #fdecea;
+      --red-text: #8a1a1a;
+      --amber-bg: #fef4e0;
+      --amber-text: #7a4a00;
+      --radius: 8px;
+      --radius-lg: 12px;
+      --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.06);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1c1c1a;
+        --bg2: #252523;
+        --bg3: #2e2e2b;
+        --text: #e8e6de;
+        --text2: #a0a09a;
+        --text3: #666660;
+        --border: rgba(255,255,255,0.1);
+        --border2: rgba(255,255,255,0.18);
+        --blue: #5a8af0;
+        --blue-bg: #1a2545;
+        --blue-text: #a0bff8;
+        --green-bg: #1a2e1a;
+        --green-text: #80c880;
+        --red-bg: #2e1a1a;
+        --red-text: #f08080;
+        --amber-bg: #2e2010;
+        --amber-text: #f0b860;
+        --shadow: 0 1px 3px rgba(0,0,0,0.3);
+      }
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg3);
+      color: var(--text);
+      min-height: 100vh;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* HEADER */
+    .header {
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 56px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .logo { font-size: 15px; font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 8px; }
+    .logo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); }
+    .header-right { display: flex; align-items: center; gap: 8px; }
+    .empresa-badge { font-size: 12px; color: var(--text2); background: var(--bg2); padding: 4px 10px; border-radius: 99px; border: 1px solid var(--border); }
+
+    /* LAYOUT */
+    .container { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
+
+    /* TABS */
+    .tabs { display: flex; gap: 2px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 4px; margin-bottom: 20px; overflow-x: auto; }
+    .tab { flex: 1; min-width: 100px; padding: 8px 12px; font-size: 13px; font-weight: 500; color: var(--text2); border: none; background: transparent; border-radius: var(--radius); cursor: pointer; white-space: nowrap; transition: all 0.15s; }
+    .tab:hover { color: var(--text); background: var(--bg2); }
+    .tab.active { color: var(--text); background: var(--bg2); box-shadow: var(--shadow); }
+
+    /* PANELS */
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* CARDS */
+    .card { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; margin-bottom: 16px; }
+    .card-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 14px; display: flex; align-items: center; gap: 6px; }
+    .card-title span { font-size: 15px; }
+
+    /* SECTION LABEL */
+    .section-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text3); margin-bottom: 8px; }
+
+    /* METRIC CARDS */
+    .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+    .metric { background: var(--bg2); border-radius: var(--radius); padding: 14px; }
+    .metric-label { font-size: 11px; color: var(--text2); margin-bottom: 4px; }
+    .metric-value { font-size: 22px; font-weight: 700; color: var(--text); line-height: 1; }
+    .metric-sub { font-size: 11px; margin-top: 5px; }
+
+    /* BADGES */
+    .badge { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 99px; }
+    .badge-up { background: var(--green-bg); color: var(--green-text); }
+    .badge-down { background: var(--red-bg); color: var(--red-text); }
+    .badge-neutral { background: var(--bg2); color: var(--text2); border: 1px solid var(--border); }
+    .badge-blue { background: var(--blue-bg); color: var(--blue-text); }
+
+    /* GRID INPUTS */
+    .month-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 14px; }
+    .month-cell { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; transition: border-color 0.15s; }
+    .month-cell:focus-within { border-color: var(--blue); }
+    .month-cell label { display: block; font-size: 10px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 3px; }
+    .month-cell input { width: 100%; background: transparent; border: none; font-size: 13px; font-weight: 600; color: var(--text); outline: none; font-family: inherit; }
+
+    /* INPUTS */
+    .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .input-group label { display: block; font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 5px; }
+    .input-group input, .input-group select { width: 100%; background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 9px 12px; font-size: 13px; color: var(--text); font-family: inherit; outline: none; transition: border-color 0.15s; }
+    .input-group input:focus, .input-group select:focus { border-color: var(--blue); }
+
+    /* UPLOAD */
+    .upload-zone { border: 1.5px dashed var(--border2); border-radius: var(--radius-lg); padding: 20px; text-align: center; cursor: pointer; transition: all 0.15s; margin-bottom: 16px; }
+    .upload-zone:hover { background: var(--bg2); border-color: var(--blue); }
+    .upload-icon { font-size: 24px; margin-bottom: 6px; }
+    .upload-text { font-size: 13px; font-weight: 500; color: var(--text2); }
+    .upload-sub { font-size: 11px; color: var(--text3); margin-top: 3px; }
+
+    /* CHART */
+    .chart-wrap { position: relative; width: 100%; height: 220px; }
+    .chart-wrap-sm { position: relative; width: 100%; height: 180px; }
+
+    /* TABLE */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text3); padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    td { padding: 10px 10px; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    .editable-input { width: 100%; background: transparent; border: none; font-size: 13px; color: var(--text); outline: none; font-family: inherit; }
+    .editable-input:focus { background: var(--bg2); border-radius: 4px; padding: 2px 4px; }
+
+    /* BUTTONS */
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; font-size: 13px; font-weight: 500; border: 1px solid var(--border2); border-radius: var(--radius); background: var(--bg); color: var(--text); cursor: pointer; font-family: inherit; transition: all 0.15s; }
+    .btn:hover { background: var(--bg2); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .btn-primary:hover { opacity: 0.88; background: var(--blue); }
+    .btn-full { width: 100%; justify-content: center; padding: 12px; font-size: 14px; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+    /* REPORT */
+    .report-box { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; margin-top: 16px; }
+    .report-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
+    .report-title { font-size: 13px; font-weight: 600; color: var(--text); }
+    .report-content { font-size: 14px; color: var(--text2); line-height: 1.8; white-space: pre-wrap; }
+
+    /* LOADING */
+    @keyframes blink { 0%,80%,100%{opacity:0} 40%{opacity:1} }
+    .loading-dots span { animation: blink 1.2s infinite; }
+    .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+    /* SELECT CONTROLS */
+    .controls-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+
+    /* DIVIDER */
+    .divider { height: 1px; background: var(--border); margin: 18px 0; }
+
+    /* LEGEND */
+    .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; }
+    .legend-item { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text2); }
+    .legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+
+    /* RESPONSIVE */
+    @media (max-width: 600px) {
+      .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+      .month-grid { grid-template-columns: repeat(3, 1fr); }
+      .controls-grid { grid-template-columns: 1fr; }
+      .input-row { grid-template-columns: 1fr; }
+    }
+
+    /* FOOTER */
+    .footer { text-align: center; padding: 32px 0 16px; font-size: 12px; color: var(--text3); }
+  </style>
+</head>
+<body>
+
+<header class="header">
+  <div class="logo">
+    <div class="logo-dot"></div>
+    Informes de Ventas IA
+  </div>
+  <div class="header-right">
+    <span class="empresa-badge" id="header-empresa">Mi empresa</span>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('datos')">📊 Datos</button>
+    <button class="tab" onclick="switchTab('productos')">📦 Productos</button>
+    <button class="tab" onclick="switchTab('clientes')">👥 Clientes</button>
+    <button class="tab" onclick="switchTab('comparativa')">📈 Comparativa</button>
+    <button class="tab" onclick="switchTab('informe')">🤖 Informe IA</button>
+  </div>
+
+  <!-- TAB DATOS -->
+  <div id="tab-datos" class="panel active">
+    <div class="card">
+      <div class="card-title"><span>🏢</span> Información de la empresa</div>
+      <div class="input-row">
+        <div class="input-group">
+          <label>Nombre de la empresa</label>
+          <input id="empresa" value="Distribuciones García S.L." oninput="updateHeader()" />
+        </div>
+        <div class="input-group">
+          <label>Sector</label>
+          <input id="sector" value="Alimentación y distribución" />
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>📂</span> Importar datos desde Excel</div>
+      <div class="upload-zone" onclick="document.getElementById('fileInput').click()">
+        <div class="upload-icon">📥</div>
+        <div class="upload-text">Arrastra tu Excel aquí o haz clic para seleccionar</div>
+        <div class="upload-sub">Columnas: Mes · Ventas año actual · Ventas año anterior</div>
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleFile(event)" />
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>💰</span> Ventas mensuales — año actual (€)</div>
+      <div class="month-grid" id="cells-actual"></div>
+
+      <div class="divider"></div>
+
+      <div class="card-title"><span>📅</span> Ventas mensuales — año anterior (€)</div>
+      <div class="month-grid" id="cells-anterior"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>📊</span> Resumen del semestre</div>
+      <div class="metrics-grid" id="metrics"></div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#2a5fc4"></div>Año actual</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#93b4e8"></div>Año anterior</div>
+      </div>
+      <div class="chart-wrap"><canvas id="mainChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- TAB PRODUCTOS -->
+  <div id="tab-productos" class="panel">
+    <div class="card">
+      <div class="card-title"><span>📦</span> Ventas por producto o categoría</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Producto / Categoría</th><th>Ventas (€)</th><th>% del total</th><th>Tendencia</th><th></th></tr></thead>
+          <tbody id="prod-body"></tbody>
+        </table>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-sm" onclick="addProduct()">+ Añadir producto</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>🥧</span> Distribución por producto</div>
+      <div class="chart-wrap-sm"><canvas id="prodChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- TAB CLIENTES -->
+  <div id="tab-clientes" class="panel">
+    <div class="card">
+      <div class="card-title"><span>👥</span> Top clientes</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Cliente</th><th>Facturación (€)</th><th>% total</th><th>Último pedido</th><th>Estado</th></tr></thead>
+          <tbody id="client-body"></tbody>
+        </table>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-sm" onclick="addClient()">+ Añadir cliente</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>📊</span> Top 5 clientes por facturación</div>
+      <div class="chart-wrap-sm"><canvas id="clientChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- TAB COMPARATIVA -->
+  <div id="tab-comparativa" class="panel">
+    <div class="card">
+      <div class="card-title"><span>📈</span> Evolución anual</div>
+      <div class="metrics-grid" id="comp-metrics" style="grid-template-columns: repeat(3,1fr)"></div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#2a5fc4"></div>Año actual</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#93b4e8; border: 1.5px dashed #93b4e8;"></div>Año anterior</div>
+      </div>
+      <div class="chart-wrap"><canvas id="compChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>🗓️</span> Detalle mes a mes</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Mes</th><th>Año actual</th><th>Año anterior</th><th>Diferencia (€)</th><th>Variación</th></tr></thead>
+          <tbody id="comp-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB INFORME -->
+  <div id="tab-informe" class="panel">
+    <div class="card">
+      <div class="card-title"><span>⚙️</span> Configurar informe</div>
+      <div class="controls-grid">
+        <div class="input-group">
+          <label>Tono</label>
+          <select id="tono">
+            <option value="profesional">Profesional</option>
+            <option value="ejecutivo">Ejecutivo / directo</option>
+            <option value="detallado">Detallado y técnico</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label>Enfoque</label>
+          <select id="enfoque">
+            <option value="general">Análisis general</option>
+            <option value="crecimiento">Crecimiento</option>
+            <option value="riesgos">Riesgos y alertas</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label>Datos a incluir</label>
+          <select id="incluir">
+            <option value="todo">Todo (productos + clientes)</option>
+            <option value="ventas">Solo ventas mensuales</option>
+            <option value="comparativa">Solo comparativa anual</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-full" id="genBtn" onclick="generateReport()">
+        🤖 Generar informe con IA
+      </button>
+
+      <div id="reportContainer" style="display:none">
+        <div class="report-box">
+          <div class="report-header">
+            <div class="report-title">Informe generado</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <span class="badge badge-blue" id="report-date">—</span>
+              <button class="btn btn-sm" onclick="copyReport()">📋 Copiar</button>
+              <button class="btn btn-sm" onclick="exportTxt()">💾 Exportar .txt</button>
+              <button class="btn btn-sm btn-primary" onclick="printReport()">🖨️ Imprimir / PDF</button>
+            </div>
+          </div>
+          <div class="report-content" id="reportContent"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer class="footer">Informes de Ventas IA · Powered by Claude</footer>
+
+<script>
+const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio'];
+const MESES_S = ['Ene','Feb','Mar','Abr','May','Jun'];
+let charts = {};
+let reportText = '';
+
+let state = {
+  actual:   [42000,38500,51200,47800,56100,61400],
+  anterior: [38000,35000,44000,43000,49000,55000],
+  productos: [
+    {nombre:'Conservas',   ventas:98500},
+    {nombre:'Lácteos',     ventas:71200},
+    {nombre:'Bebidas',     ventas:54300},
+    {nombre:'Otros',       ventas:33000},
+  ],
+  clientes: [
+    {nombre:'Supermercados Sol',      factura:87000, fecha:'15/06/2025', estado:'activo'},
+    {nombre:'Horeca Madrid S.L.',     factura:54200, fecha:'10/06/2025', estado:'activo'},
+    {nombre:'Distribuidora Norte',    factura:38500, fecha:'28/05/2025', estado:'activo'},
+    {nombre:'Alimentación Pérez',     factura:21300, fecha:'05/04/2025', estado:'inactivo'},
+    {nombre:'Cafeterías Rivas',       factura:15000, fecha:'20/03/2025', estado:'inactivo'},
+  ]
+};
+
+function switchTab(id) {
+  document.querySelectorAll('.tab').forEach((t,i)=>{
+    t.classList.toggle('active', ['datos','productos','clientes','comparativa','informe'][i]===id);
+  });
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('active');
+  setTimeout(renderAll, 80);
+}
+
+function updateHeader() {
+  document.getElementById('header-empresa').textContent = document.getElementById('empresa').value || 'Mi empresa';
+}
+
+function buildCells() {
+  ['cells-actual','cells-anterior'].forEach((id,idx)=>{
+    const arr = idx===0 ? state.actual : state.anterior;
+    const key = idx===0 ? 'actual' : 'anterior';
+    document.getElementById(id).innerHTML = MESES.map((m,i)=>`
+      <div class="month-cell">
+        <label>${m}</label>
+        <input type="number" value="${arr[i]}" onchange="state.${key}[${i}]=parseFloat(this.value)||0;renderAll()" />
+      </div>`).join('');
+  });
+}
+
+function renderMetrics() {
+  const a=state.actual, b=state.anterior;
+  const total=a.reduce((s,v)=>s+v,0);
+  const avg=total/a.length;
+  const last=a[5], prev=a[4];
+  const chg=prev?((last-prev)/prev*100):0;
+  const totalB=b.reduce((s,v)=>s+v,0);
+  const chgA=totalB?((total-totalB)/totalB*100):0;
+  const bestI=a.indexOf(Math.max(...a));
+  document.getElementById('metrics').innerHTML=`
+    <div class="metric"><div class="metric-label">Total semestre</div><div class="metric-value">€${Math.round(total/1000)}k</div>
+      <div class="metric-sub"><span class="badge ${chgA>=0?'badge-up':'badge-down'}">${chgA>=0?'▲':'▼'} ${Math.abs(chgA).toFixed(1)}% vs año ant.</span></div></div>
+    <div class="metric"><div class="metric-label">Media mensual</div><div class="metric-value">€${Math.round(avg/1000)}k</div></div>
+    <div class="metric"><div class="metric-label">Último mes</div><div class="metric-value">€${Math.round(last/1000)}k</div>
+      <div class="metric-sub"><span class="badge ${chg>=0?'badge-up':'badge-down'}">${chg>=0?'▲':'▼'} ${Math.abs(chg).toFixed(1)}% vs mes ant.</span></div></div>
+    <div class="metric"><div class="metric-label">Mejor mes</div><div class="metric-value">${MESES_S[bestI]}</div>
+      <div class="metric-sub" style="font-size:11px;color:var(--text3)">€${Math.round(Math.max(...a)/1000)}k</div></div>
+  `;
+}
+
+function renderMainChart() {
+  const ctx=document.getElementById('mainChart').getContext('2d');
+  if(charts.main) charts.main.destroy();
+  charts.main=new Chart(ctx,{type:'bar',data:{labels:MESES_S,datasets:[
+    {label:'Año actual',data:state.actual,backgroundColor:'#2a5fc4',borderRadius:4,borderSkipped:false},
+    {label:'Año anterior',data:state.anterior,backgroundColor:'#93b4e8',borderRadius:4,borderSkipped:false}
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{y:{ticks:{callback:v=>'€'+(v/1000).toFixed(0)+'k',font:{size:11}},grid:{color:'rgba(128,128,128,0.07)'}},
+      x:{ticks:{font:{size:11}},grid:{display:false}}}}});
+}
+
+function renderProducts() {
+  const total=state.productos.reduce((s,p)=>s+p.ventas,0);
+  const sorted=[...state.productos].sort((a,b)=>b.ventas-a.ventas);
+  document.getElementById('prod-body').innerHTML=sorted.map((p,i)=>{
+    const pct=total?(p.ventas/total*100):0;
+    const trend=i===0?'<span class="badge badge-up">▲ líder</span>':i===sorted.length-1?'<span class="badge badge-down">▼ bajo</span>':'<span class="badge badge-neutral">→ estable</span>';
+    return `<tr>
+      <td><input class="editable-input" value="${p.nombre}" onchange="state.productos[${state.productos.indexOf(p)}].nombre=this.value;renderProducts()" /></td>
+      <td><input class="editable-input" type="number" value="${p.ventas}" style="width:90px" onchange="state.productos[${state.productos.indexOf(p)}].ventas=parseFloat(this.value)||0;renderProducts()" /></td>
+      <td>${pct.toFixed(1)}%</td>
+      <td>${trend}</td>
+      <td><button class="btn btn-sm" onclick="removeProduct(${state.productos.indexOf(p)})">✕</button></td>
+    </tr>`;
+  }).join('');
+  const colors=['#2a5fc4','#22a86e','#d95c2e','#c43a8a','#7c5cda','#c48000'];
+  const ctx=document.getElementById('prodChart').getContext('2d');
+  if(charts.prod) charts.prod.destroy();
+  charts.prod=new Chart(ctx,{type:'doughnut',data:{labels:sorted.map(p=>p.nombre),datasets:[{data:sorted.map(p=>p.ventas),backgroundColor:colors,borderWidth:0,hoverOffset:6}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{font:{size:12},boxWidth:12,padding:12}},
+      tooltip:{callbacks:{label:c=>`${c.label}: €${c.raw.toLocaleString('es-ES')} (${total?(c.raw/total*100).toFixed(1):'0'}%)`}}}}});
+}
+
+function addProduct() { state.productos.push({nombre:'Nuevo producto',ventas:0}); renderProducts(); }
+function removeProduct(i) { state.productos.splice(i,1); renderProducts(); }
+
+function renderClients() {
+  const total=state.clientes.reduce((s,c)=>s+c.factura,0);
+  const sorted=[...state.clientes].sort((a,b)=>b.factura-a.factura);
+  document.getElementById('client-body').innerHTML=sorted.map((c,i)=>{
+    const pct=total?(c.factura/total*100):0;
+    return `<tr>
+      <td><input class="editable-input" value="${c.nombre}" /></td>
+      <td>€${c.factura.toLocaleString('es-ES')}</td>
+      <td>${pct.toFixed(1)}%</td>
+      <td style="color:var(--text2)">${c.fecha}</td>
+      <td><span class="badge ${c.estado==='activo'?'badge-up':'badge-down'}">${c.estado}</span></td>
+    </tr>`;
+  }).join('');
+  const top5=sorted.slice(0,5);
+  const ctx=document.getElementById('clientChart').getContext('2d');
+  if(charts.client) charts.client.destroy();
+  charts.client=new Chart(ctx,{type:'bar',data:{labels:top5.map(c=>c.nombre.split(' ').slice(0,2).join(' ')),
+    datasets:[{data:top5.map(c=>c.factura),backgroundColor:['#2a5fc4','#22a86e','#d95c2e','#c43a8a','#7c5cda'],borderRadius:4,borderSkipped:false}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{ticks:{callback:v=>'€'+(v/1000).toFixed(0)+'k',font:{size:11}},grid:{color:'rgba(128,128,128,0.07)'}},y:{ticks:{font:{size:11}},grid:{display:false}}}}});
+}
+
+function addClient() { state.clientes.push({nombre:'Nuevo cliente',factura:0,fecha:'—',estado:'activo'}); renderClients(); }
+
+function renderComparativa() {
+  const a=state.actual,b=state.anterior;
+  const tA=a.reduce((s,v)=>s+v,0),tB=b.reduce((s,v)=>s+v,0);
+  const chg=tB?((tA-tB)/tB*100):0;
+  const diffs=a.map((v,i)=>v-b[i]);
+  const bestI=diffs.indexOf(Math.max(...diffs));
+  document.getElementById('comp-metrics').innerHTML=`
+    <div class="metric"><div class="metric-label">Total año actual</div><div class="metric-value">€${Math.round(tA/1000)}k</div></div>
+    <div class="metric"><div class="metric-label">Total año anterior</div><div class="metric-value">€${Math.round(tB/1000)}k</div></div>
+    <div class="metric"><div class="metric-label">Crecimiento</div><div class="metric-value">${chg>=0?'+':''}${chg.toFixed(1)}%</div>
+      <div class="metric-sub"><span class="badge ${chg>=0?'badge-up':'badge-down'}">Mejor: ${MESES_S[bestI]}</span></div></div>
+  `;
+  document.getElementById('comp-body').innerHTML=MESES.map((m,i)=>{
+    const diff=a[i]-b[i],chgM=b[i]?((diff/b[i])*100):0;
+    return `<tr>
+      <td>${m}</td>
+      <td>€${a[i].toLocaleString('es-ES')}</td>
+      <td>€${b[i].toLocaleString('es-ES')}</td>
+      <td style="color:${diff>=0?'var(--green-text)':'var(--red-text)'};font-weight:600">${diff>=0?'+':''}€${Math.abs(diff).toLocaleString('es-ES')}</td>
+      <td><span class="badge ${chgM>=0?'badge-up':'badge-down'}">${chgM>=0?'▲':'▼'} ${Math.abs(chgM).toFixed(1)}%</span></td>
+    </tr>`;
+  }).join('');
+  const ctx=document.getElementById('compChart').getContext('2d');
+  if(charts.comp) charts.comp.destroy();
+  charts.comp=new Chart(ctx,{type:'line',data:{labels:MESES_S,datasets:[
+    {label:'Año actual',data:a,borderColor:'#2a5fc4',backgroundColor:'rgba(42,95,196,0.07)',tension:0.3,fill:true,pointRadius:4,pointBackgroundColor:'#2a5fc4'},
+    {label:'Año anterior',data:b,borderColor:'#93b4e8',borderDash:[5,4],tension:0.3,fill:false,pointRadius:3,pointBackgroundColor:'#93b4e8'}
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{y:{ticks:{callback:v=>'€'+(v/1000).toFixed(0)+'k',font:{size:11}},grid:{color:'rgba(128,128,128,0.07)'}},x:{ticks:{font:{size:11}},grid:{display:false}}}}});
+}
+
+function renderAll() {
+  renderMetrics(); renderMainChart(); renderProducts(); renderClients(); renderComparativa();
+}
+
+async function generateReport() {
+  const btn=document.getElementById('genBtn');
+  const container=document.getElementById('reportContainer');
+  const content=document.getElementById('reportContent');
+  const empresa=document.getElementById('empresa').value||'la empresa';
+  const sector=document.getElementById('sector').value||'su sector';
+  const tono=document.getElementById('tono').value;
+  const enfoque=document.getElementById('enfoque').value;
+  const incluir=document.getElementById('incluir').value;
+  const a=state.actual,b=state.anterior;
+  const tA=a.reduce((s,v)=>s+v,0),tB=b.reduce((s,v)=>s+v,0);
+  const chgA=tB?((tA-tB)/tB*100):0;
+  const prodTotal=state.productos.reduce((s,p)=>s+p.ventas,0);
+  const topProd=state.productos.reduce((p,c)=>c.ventas>p.ventas?c:p,state.productos[0]);
+  const topClient=state.clientes.reduce((p,c)=>c.factura>p.factura?c:p,state.clientes[0]);
+  const inactivos=state.clientes.filter(c=>c.estado==='inactivo').length;
+
+  btn.disabled=true;
+  container.style.display='block';
+  content.innerHTML='<span class="loading-dots">Analizando todos los datos<span>.</span><span>.</span><span>.</span></span>';
+  document.getElementById('report-date').textContent=new Date().toLocaleDateString('es-ES');
+
+  let prompt=`Eres un consultor financiero experto en PYMEs españolas. Genera un informe de ventas ${tono} con enfoque en ${enfoque} para ${empresa} (sector: ${sector}).
+
+VENTAS MENSUALES:
+${MESES.map((m,i)=>`${m}: €${a[i].toLocaleString('es-ES')} (año ant.: €${b[i].toLocaleString('es-ES')})`).join('\n')}
+Total semestre: €${tA.toLocaleString('es-ES')} (${chgA>=0?'+':''}${chgA.toFixed(1)}% vs año anterior)`;
+
+  if(incluir!=='comparativa') {
+    prompt+=`\n\nPRODUCTOS:\n${state.productos.map(p=>`- ${p.nombre}: €${p.ventas.toLocaleString('es-ES')} (${prodTotal?(p.ventas/prodTotal*100).toFixed(1):'0'}%)`).join('\n')}\nLíder: ${topProd.nombre}`;
+    prompt+=`\n\nCLIENTES:\n- Top: ${topClient.nombre} (€${topClient.factura.toLocaleString('es-ES')})\n- Clientes inactivos: ${inactivos}`;
+  }
+
+  prompt+=`\n\nEscribe el informe con exactamente estas 4 secciones (usa estos emojis y títulos en mayúsculas):\n📊 ANÁLISIS DE RESULTADOS\n📦 ANÁLISIS POR PRODUCTO Y CLIENTE\n⚠️ ALERTAS Y PUNTOS DE ATENCIÓN\n✅ RECOMENDACIONES ESTRATÉGICAS\n\nSé directo y útil para un empresario de PYME. Máximo 300 palabras. Sin markdown ni asteriscos.`;
+
+  try {
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,messages:[{role:'user',content:prompt}]})});
+    const data=await res.json();
+    reportText=data.content?.map(b=>b.text||'').join('')||'Error al generar el informe.';
+    content.textContent=reportText;
+  } catch(e) { content.textContent='Error de conexión. Inténtalo de nuevo.'; }
+  btn.disabled=false; btn.textContent='🤖 Regenerar informe';
+}
+
+function copyReport() {
+  if(reportText) navigator.clipboard.writeText(reportText).then(()=>{ const b=document.querySelector('[onclick="copyReport()"]'); b.textContent='✅ Copiado'; setTimeout(()=>b.textContent='📋 Copiar',2000); });
+}
+
+function exportTxt() {
+  if(!reportText) return;
+  const empresa=document.getElementById('empresa').value||'empresa';
+  const blob=new Blob([reportText],{type:'text/plain;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`informe_${empresa.replace(/\s+/g,'_')}_${new Date().toISOString().slice(0,10)}.txt`;
+  a.click();
+}
+
+function printReport() {
+  if(!reportText) return;
+  const empresa=document.getElementById('empresa').value||'Empresa';
+  const w=window.open('','_blank');
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Informe — ${empresa}</title>
+  <style>body{font-family:system-ui,sans-serif;max-width:700px;margin:40px auto;padding:0 20px;color:#1a1a18;line-height:1.7}h1{font-size:20px;margin-bottom:4px}p.sub{color:#777;font-size:13px;margin-bottom:32px}.content{white-space:pre-wrap;font-size:14px}</style></head>
+  <body><h1>Informe de Ventas — ${empresa}</h1><p class="sub">${new Date().toLocaleDateString('es-ES',{weekday:'long',year:'numeric',month:'long',day:'numeric'})}</p>
+  <div class="content">${reportText}</div></body></html>`);
+  w.document.close(); w.print();
+}
+
+function handleFile(e) {
+  const file=e.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=evt=>{
+    try {
+      const wb=XLSX.read(evt.target.result,{type:'binary'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const data=XLSX.utils.sheet_to_json(ws,{header:1});
+      data.slice(1,7).forEach((row,i)=>{
+        if(row[1]!=null) state.actual[i]=parseFloat(row[1])||0;
+        if(row[2]!=null) state.anterior[i]=parseFloat(row[2])||0;
+      });
+      buildCells(); renderAll();
+      alert('✅ Datos importados correctamente');
+    } catch { alert('❌ Error al leer el archivo. Verifica el formato.'); }
+  };
+  reader.readAsBinaryString(file);
+}
+
+updateHeader();
+buildCells();
+setTimeout(renderAll, 100);
+</script>
+</body>
+</html>
